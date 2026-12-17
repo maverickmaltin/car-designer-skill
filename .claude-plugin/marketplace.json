@@ -1,0 +1,15 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "car-designer-skill",
+  "description": "The Car Designer skill: five free Claude skills that turn a sketch on a napkin into a real concept car, and make its TV commercial",
+  "owner": { "name": "Maverick Maltin", "url": "https://mavgpt.ai" },
+  "plugins": [
+    {
+      "name": "car-designer",
+      "description": "Five Claude skills for your own car: a sketch made into a real concept car, the inside, every angle with a design board, a name and a logo, and a TV commercial driving along the coast at sunset.",
+      "source": "./",
+      "category": "design",
+      "homepage": "https://github.com/maverickmaltin/car-designer-skill"
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "name": "car-designer",
+  "description": "Five free Claude skills that turn Claude into your own car designer: it turns a sketch on a napkin into a real concept car, designs the inside, shows it from every angle, gives it a name and a logo, and makes a full TV commercial for your car driving along the coast at sunset. No credits get spent until you say yes.",
+  "version": "1.0.0",
+  "author": { "name": "Maverick Maltin", "url": "https://mavgpt.ai" },
+  "homepage": "https://github.com/maverickmaltin/car-designer-skill",
+  "repository": "https://github.com/maverickmaltin/car-designer-skill",
+  "license": "MIT",
+  "keywords": ["car design", "concept car", "sketch to car", "car commercial", "car logo", "design board", "AI video", "Seedance", "Higgsfield", "car interior"]
+}
