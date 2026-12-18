@@ -350,6 +350,45 @@ def probe(path):
     return info
 
 
+_SPANS = {}
+
+
+def speech_span(path):
+    """Where the talking starts and stops in a voice file, in seconds. AI voices and voice memos often come
+    with silence before and after the words (Higgsfield's voice lines do): that silence doesn't count."""
+    key = (str(path), Path(path).stat().st_mtime if Path(path).exists() else 0)
+    if key in _SPANS:
+        return _SPANS[key]
+    d = probe(path)["duration"]
+    r = subprocess.run([ffmpeg(), "-hide_banner", "-i", str(path), "-af", "silencedetect=n=-45dB:d=0.12",
+                        "-f", "null", "-"], capture_output=True, text=True, errors="replace")
+    gaps, start = [], None
+    for m in re.finditer(r"silence_(start|end): (-?\d+(?:\.\d+)?)", r.stderr):
+        if m.group(1) == "start":
+            start = max(0.0, float(m.group(2)))
+        elif start is not None:
+            gaps.append((start, float(m.group(2))))
+            start = None
+    if start is not None:
+        gaps.append((start, d))
+    lead, last = 0.0, d
+    if gaps and gaps[0][0] <= 0.1:
+        lead = gaps[0][1]
+    if gaps and gaps[-1][1] >= d - 0.3 and gaps[-1][0] > lead:
+        last = gaps[-1][0]
+    span = (lead, last) if last - lead >= 0.2 else (0.0, d)
+    _SPANS[key] = span
+    return span
+
+
+def voice_event(path):
+    """A voice line for the mix, from just before its first word to just after its last, so it starts on
+    its cue whatever silence the file starts with."""
+    lead, last = speech_span(path)
+    ss = max(0.0, lead - 0.05)
+    return {"path": path, "vol": 1.0, "kind": "voice", "ss": ss, "dur": last - ss + 0.15}
+
+
 _LOUD = {}
 
 
@@ -2779,10 +2818,11 @@ def cmd_check(args):
         if not f:
             continue
         have += 1
-        d = probe(f)["duration"]
+        lead, last = speech_span(f)
+        d = last - lead
         st, (end, what) = vo_room(s, vos, scenes, total)
         if st + d > end + 0.05:
-            out("VOICE", f"{f.name} is {d:.1f} s and runs {st + d - end:.1f} s into {what}. "
+            out("VOICE", f"{f.name} talks for {d:.1f} s and runs {st + d - end:.1f} s into {what}. "
                 "Make it shorter or faster, or give the scene more time.")
     gone = [f"vo-{s['id']:02d}" for s in vos if not newest(folder / "sound", f"vo-{s['id']:02d}", AUDIO_EXT)]
     out("VOICE", f"{have} of {len(vos)} lines" + (f". Missing: {', '.join(gone)}" if gone else ""))
@@ -2866,7 +2906,8 @@ def cmd_voice(args):
         af = (f"aresample=44100,asetrate={int(44100 * pitch)},aresample=44100,atempo={tempo / pitch:.4f},"
               "highpass=f=70,aecho=0.8:0.4:30:0.1,alimiter=limit=0.9:level=0")
         run_ff(["-i", str(aiff), "-af", af, "-ac", "2", str(dst)], f"make line {s['id']} warmer")
-        d = probe(dst)["duration"]
+        lead, last = speech_span(dst)
+        d = last - lead
         out(f"VO {s['id']:02d}", f"{dst.name}, {d:.1f} s  \"{s['vo']}\"")
         st, (end, what) = vo_room(s, vos, scenes, total)
         if st + d > end + 0.05:
@@ -3141,7 +3182,7 @@ def mix_sound(folder, c, scenes, total, work):
     for s in scenes:
         vo = newest(folder / "sound", f"vo-{s['id']:02d}", AUDIO_EXT)
         if vo:
-            events.append({"path": vo, "at": s["start"] + s["vo_at"], "vol": 1.0, "kind": "voice"})
+            events.append(dict(voice_event(vo), at=s["start"] + s["vo_at"]))
         if s["type"] != "shot":
             continue
         clip = shot_clip(folder, s)
